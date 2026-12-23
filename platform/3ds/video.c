@@ -217,12 +217,13 @@ u32 *Video_RightFramebuffer(int set)
 #ifdef CVAOS_DEV
 /* CVAOS_SCREENDUMP=frame,frame,...: the framebuffers shown for those
  * frames (stored column by column, each column from the bottom up), as one
- * PNG of both screens (layout of gScreens) in CVAOS_DUMPDIR. */
-static void MaybeDumpScreens(int set, unsigned long frame)
+ * PNG of both screens (layout of gScreens) in CVAOS_DUMPDIR; in 3D also
+ * r<frame>.png with the right eye's picture on top. */
+static void MaybeDumpScreens(int set, unsigned long frame, int stereo)
 {
     const char *list = Dev_Env("CVAOS_SCREENDUMP");
     char path[256];
-    int screen, x, y, hit = 0;
+    int eye, screen, x, y, hit = 0;
 
     while (list && *list) {
         char *end;
@@ -234,17 +235,20 @@ static void MaybeDumpScreens(int set, unsigned long frame)
     }
     if (!hit || sFbVram[set / FB_SETS])
         return;
-    for (screen = 0; screen < 2; screen++) {
-        int w = screen ? SCREEN_BOTTOM_W : SCREEN_TOP_W, x0 = screen ? SCREEN_BOTTOM_X : 0;
-        const u32 *fb = sFb[set][screen];
-        GSPGPU_InvalidateDataCache(fb, (u32)FB_STRIDE * w);
-        for (y = 0; y < SCREEN_H; y++)
-            for (x = 0; x < w; x++)
-                gScreens[(screen * SCREEN_H + y) * SCREENS_W + x0 + x] =
-                    0xFF000000u | fb[x * SCREEN_H + SCREEN_H - 1 - y] >> 8;
+    for (eye = 0; eye <= stereo; eye++) {
+        for (screen = 0; screen < 2; screen++) {
+            int w = screen ? SCREEN_BOTTOM_W : SCREEN_TOP_W, x0 = screen ? SCREEN_BOTTOM_X : 0;
+            const u32 *fb = eye && !screen ? sFbRight[set - FB_SETS] : sFb[set][screen];
+            GSPGPU_InvalidateDataCache(fb, (u32)FB_STRIDE * w);
+            for (y = 0; y < SCREEN_H; y++)
+                for (x = 0; x < w; x++)
+                    gScreens[(screen * SCREEN_H + y) * SCREENS_W + x0 + x] =
+                        0xFF000000u | fb[x * SCREEN_H + SCREEN_H - 1 - y] >> 8;
+        }
+        snprintf(path, sizeof(path), "%s/%c%06lu.png", Dev_Env("CVAOS_DUMPDIR") ? Dev_Env("CVAOS_DUMPDIR") : ".",
+                 eye ? 'r' : 's', frame);
+        Png_Write(path, gScreens, SCREENS_W, SCREENS_H);
     }
-    snprintf(path, sizeof(path), "%s/s%06lu.png", Dev_Env("CVAOS_DUMPDIR") ? Dev_Env("CVAOS_DUMPDIR") : ".", frame);
-    Png_Write(path, gScreens, SCREENS_W, SCREENS_H);
 }
 #endif
 
@@ -255,7 +259,7 @@ static void ShowFramebuffers(int set, unsigned long frame, int stereo)
     int screen, vram = sFbVram[set / FB_SETS];
 
 #ifdef CVAOS_DEV
-    MaybeDumpScreens(set, frame);
+    MaybeDumpScreens(set, frame, stereo != 0);
 #else
     (void)frame;
 #endif

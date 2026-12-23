@@ -6,12 +6,11 @@
 /* ---- stereoscopic 3D (New 3DS, the 3D slider) ----
  * With the slider up and the game on the top screen, the scene is drawn
  * twice, once for each eye, every layer and sprite at a depth relative to
- * the gameplay plane BG1 (the depth plan below: BG0 and BG1 on the screen,
- * the layers and sprites the GBA draws behind BG1 behind it, a layer drawn
- * in front of BG1 slightly in front of the screen). Something at depth 1 is
- * shifted by gStereo / 2 pixels to the left in the left eye's picture and
- * to the right in the right eye's (behind the screen); a negative depth the
- * other way round. The geometry is built once; the right eye's is a copy
+ * the gameplay plane BG1 (the depth plan below: BG0, BG1 and what is drawn in
+ * front of it on the screen, the layers and sprites the GBA draws behind BG1
+ * behind it). Something at depth 1 is shifted by gStereo / 2 pixels to the
+ * left in the left eye's picture and to the right in the right eye's (behind
+ * the screen). The geometry is built once; the right eye's is a copy
  * (sVertsR) with the shifts, drawn by the same passes into its own target.
  *
  * None of this with the slider down, on an Old 3DS or with the game on the
@@ -68,16 +67,13 @@ static int sStereoWasFlat, sStereoFlatLogs;  /* the previous frame was "flat"; r
  *   such a layer lies within one run of equal scroll (or one affine line
  *   step: ItemQuads), so it moves by the shift of its top line: no seam
  *   inside a quad, whole-pixel steps between strips.
- * - a layer in front of BG1 (other than BG0): a gentle pop-out, STEREO_POP
- *   (-0.2: about -1 px at the slider's top). Not for a full-screen
- *   alpha-blended wash (first blend target, nearly every visible cell
- *   drawn): a translucent veil in front of the eyes with nothing to fuse
- *   on, it stays on the screen. CVAOS_STEREO_POP=0: no pop-out, 2: also
- *   for washes.
+ * - a layer in front of BG1: on the screen too. It is mostly water, mist or
+ *   light over Soma, drawn under the HUD, which is on the screen: a pixel in
+ *   front of it hurt the eyes.
  * - BG1 off (cut-scenes, odd scenes): LayerDepth(prio) for every
  *   layer and sprite priority.
  * - sprites: those at priority <= P1 (Soma, enemies, items, effects, HUD
- *   sprites) on the screen; never popped out. A sprite at priority p > P1
+ *   sprites) on the screen. A sprite at priority p > P1
  *   (the GBA draws it behind BG1: background gears, torches, distant
  *   enemies) takes the depth of the rear layer of priority p (its nearest
  *   line), so it stays on the wall it is drawn on; with no layer at p, that
@@ -85,15 +81,14 @@ static int sStereoWasFlat, sStereoFlatLogs;  /* the previous frame was "flat"; r
  *   nearer than a layer it is drawn behind, never farther than one drawn
  *   behind it.
  * - room exceptions: StereoOverride, empty for now.
- * Shifts are whole pixels, rounded symmetrically (a negative depth too). */
-#define STEREO_POP (-0.2f)
+ * Shifts are whole pixels. */
 #define DEPTH_WALL 0.35f    /* a rear layer locked 1:1 to the camera */
 #define DEPTH_MID 0.6f      /* a rear layer at half the camera's speed */
 #define DEPTH_SEP 0.1f      /* a rear layer behind one at the same depth: this much farther */
 #define BAND_SPAN 0.4f      /* a banded layer's nearest line: this much in front of its depth */
 static unsigned long sPlanFrame = (unsigned long)-1;
 static const struct Scene *sPlanScene;
-static int sBgPx[4];        /* this frame's shift of each BG layer, whole pixels (< 0: in front);
+static int sBgPx[4];        /* this frame's shift of each BG layer, whole pixels;
                              * a banded layer's largest */
 static int sSprPx[4];       /* the same of sprites by OAM priority */
 static int sPlanMoved;      /* anything shifted (a BG layer or a drawn sprite) */
@@ -101,41 +96,9 @@ static int sPlanMoved;      /* anything shifted (a BG layer or a drawn sprite) *
 static uint8_t sLayerBanded[4];  /* the layer's shift varies by line: sLinePx */
 static int8_t sLinePx[4][H];
 
-/* Whole pixels of depth d, rounded half away from zero (not (int)(x + 0.5f),
- * which rounds -1.4 to 0 and -0.6 to 0). */
 static int StereoRound(float x)
 {
-    return x < 0 ? -(int)(-x + 0.5f) : (int)(x + 0.5f);
-}
-
-/* Whether layer bg (in front of BG1) is a full-screen translucent wash: an
- * alpha-blend first target on the lines where it is on, and nearly all
- * (15/16) of the visible map cells drawn, sampled every 8 pixels. */
-static int StereoWash(const struct Scene *s, int bg)
-{
-    const struct SceneLayer *l = &s->layers[bg];
-    int y, x, lines = 0, alpha = 0, cells = 0, drawn = 0;
-
-    for (y = 0; y < H; y += 8) {
-        const struct SceneLine *ln = &s->lines[y];
-        if (!ln->layers[bg].on)
-            continue;
-        lines++;
-        if (ln->blend == SCENE_BLEND_ALPHA && (ln->target1 >> bg & 1))
-            alpha++;
-        if (l->kind != SCENE_LAYER_TILED)
-            continue;
-        for (x = 0; x < W; x += 8) {
-            int row = (int)((unsigned)(ln->layers[bg].sy + y) / 8 % (l->h / 8));
-            int col = (int)((unsigned)(ln->layers[bg].sx + x) / 8 % (l->w / 8));
-            unsigned t = l->map[row * (l->w / 8) + col].tile;
-            cells++;
-            if (t != SCENE_NO_TILE && !(l->c256 ? s->empty256[t] : s->empty16[t]))
-                drawn++;
-        }
-    }
-    /* affine layers: no cell sample, a blended one counts as a wash */
-    return lines && alpha * 2 > lines && (l->kind != SCENE_LAYER_TILED || drawn * 16 >= cells * 15);
+    return (int)(x + 0.5f);
 }
 
 /* The scale the scroll modes 11-13, 15, 16, 23 give a layer of size lay in
@@ -272,7 +235,6 @@ static int StereoBands(const struct Scene *s, int bg, float *t)
 /* This frame's shifts (once per frame: StereoMoved and StereoRight). */
 static void StereoPlan(const struct Scene *s)
 {
-    static int sPop = -1;
     static float sT[H], sLineD[2][H];   /* bands; the rear layers' depth by line, front first */
     int bg, p, i, y, p1, r1, n = 0, rear[2] = { 0, 0 };
     float depth[4], minD[4] = { 0 }, maxD[4] = { 0 }, step, front = 0;
@@ -281,10 +243,6 @@ static void StereoPlan(const struct Scene *s)
         return;
     sPlanFrame = gPlatformFrame;
     sPlanScene = s;
-    if (sPop < 0) {
-        const char *e = Dev_Env("CVAOS_STEREO_POP");
-        sPop = e && *e ? atoi(e) : 1;
-    }
     memset(sBgPx, 0, sizeof(sBgPx));
     memset(sLayerBanded, 0, sizeof(sLayerBanded));
     if (s->layers[1].kind == SCENE_LAYER_OFF) {
@@ -300,7 +258,7 @@ static void StereoPlan(const struct Scene *s)
         step = 1.0f / (float)(3 - p1 > 0 ? 3 - p1 : 1);
         for (p = 0; p < 4; p++)
             depth[p] = p > p1 ? (float)(p - p1) * step : 0;
-        /* the rear layers in draw order, front first; the others pop out */
+        /* the rear layers in draw order, front first; the others stay */
         for (bg = 2; bg < 4; bg++) {
             int prio = s->layers[bg].prio & 3, rank = prio * 4 + bg;
             if (s->layers[bg].kind == SCENE_LAYER_OFF)
@@ -313,8 +271,6 @@ static void StereoPlan(const struct Scene *s)
                     rear[n] = bg;
                 }
                 n++;
-            } else if (sPop >= 2 || (sPop == 1 && !StereoWash(s, bg))) {
-                sBgPx[bg] = StereoRound(gStereo * STEREO_POP);
             }
         }
         for (i = 0; i < n; i++) {
@@ -409,7 +365,7 @@ static void StereoPlan(const struct Scene *s)
 }
 
 /* The shift of BG layer bg in this frame, whole pixels for both eyes
- * (> 0 behind the screen, < 0 in front; a banded layer's largest). */
+ * (behind the screen; a banded layer's largest). */
 static int StereoPx(const struct Scene *s, int bg)
 {
     StereoPlan(s);
@@ -468,8 +424,7 @@ void StereoUnderlayBuild(const struct Scene *s)
         const struct Geo *g = &gGeos[gi];
         int bg, n = g->quads * 4;
         float z;
-        /* BG layers behind the screen only: a popped-out layer (px < 0)
-         * uncovers what lies behind it, and sprites are never copied */
+        /* BG layers behind the screen only, sprites are never copied */
         if (g->item < 0 || gItems[g->item].kind != ITEM_BG || StereoPx(s, bg = gItems[g->item].index) <= 0)
             continue;
         if (gNumGeos == MAX_GEOS || gNumVerts + n > MAX_VERTS)
@@ -513,11 +468,9 @@ void StereoUnderlayDraw(const struct Scene *s)
 /* Vertices [first, first + n) moved px whole pixels for the eyes: gVerts
  * (left eye) and sVertsR (right). Whole pixels (a fraction would only move
  * where the texels' nearest samples change), split between the eyes; clip
- * space has 2 / RT a pixel. The signed split also serves px < 0 (C division
- * truncates toward zero): px = -1 moves only the right eye 1 px left,
- * px = -3 the left eye 1 px right and the right eye 2 px left - crossed
- * disparity, in front of the screen. Sprites (regular quads and affine
- * RowQuads alike) move as whole vertex sets, like the layers. */
+ * space has 2 / RT a pixel: px = 1 moves only the right eye. Sprites (regular
+ * quads and affine RowQuads alike) move as whole vertex sets, like the
+ * layers. */
 static void StereoShift(int first, int n, int px)
 {
     float dl, dr;

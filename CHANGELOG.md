@@ -4,6 +4,13 @@ Versions follow [semantic versioning](https://semver.org): before 1.0.0 the
 second number grows with new features, the third with fixes. Saves stay
 compatible with the GBA game in every version.
 
+## 0.1.2 (2026-12-23)
+
+- The map on the second screen keeps your place while the pause menu or the shop
+  is open (in large rooms it jumped to another part of the room).
+- 3D: water, mist and other layers in front of Soma stay on the screen (they
+  stood out by a pixel, which hurt the eyes).
+
 ## 0.1.1 (2026-12-23)
 
 - A new installation starts with the game on the top screen and both sizes at

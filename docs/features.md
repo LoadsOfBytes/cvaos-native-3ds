@@ -31,8 +31,8 @@ that picks the next filter while playing.
 ## Stereoscopic 3D (New 3DS, experimental)
 
 With the game on the top screen, the 3D slider gives the picture depth. Soma, the
-floor he stands on and the HUD stay on the screen; what the game draws behind
-them moves back, a layer drawn in front of them slightly forward.
+floor he stands on, the HUD and what is drawn over him (water, mist) stay on the
+screen; what the game draws behind them moves back.
 
 How far back a background lies follows from how the game scrolls it: walls that
 move with the camera are close, slower layers farther, a fixed sky farthest.

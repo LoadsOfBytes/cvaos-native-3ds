@@ -300,10 +300,24 @@ static int CellNotExcluded(s32 x, s32 y)
     return 1;
 }
 
-static int PlayerArea(void)
+/* The player's place in the room. The pause menu and the shop set BG 1's
+ * scroll to 0 for their own pages and put the room's back when they close:
+ * meanwhile the last place of play stays. */
+static s16 sPlayerRoomX, sPlayerRoomY;
+
+static void TakePlayerPlace(int first)
 {
     struct EwramData_EntityData *player = gEwramData->playerState.player;
-    return GetAreaFromMapPosition(GetEntityRoomXPositionInteger(player), GetEntityRoomYPositionInteger(player));
+
+    if (!first && !Panel_InGameplay())
+        return;
+    sPlayerRoomX = GetEntityRoomXPositionInteger(player);
+    sPlayerRoomY = GetEntityRoomYPositionInteger(player);
+}
+
+static int PlayerArea(void)
+{
+    return GetAreaFromMapPosition(sPlayerRoomX, sPlayerRoomY);
 }
 
 /* MapScreen_DrawMap: the cells and the completion text. */
@@ -404,12 +418,11 @@ static u16 Brighten(u16 c, int evy)
 static void UpdateMarker(int redraw)
 {
     struct GameState *gameState = &gEwramData->gameState;
-    struct EwramData_EntityData *player = gEwramData->playerState.player;
     s32 cx = 0, cy = 0, radius = 0, evy = 0, key = 0, phase, top, bottom, line, y;
 
     if (PlayerArea() != AREA_REALM && !gEwramData->gameState.bossRushMode) {
-        cx = (gameState->roomMapXPos + (GetEntityRoomXPositionInteger(player) >> 8) + 4) * 4;
-        cy = ((gameState->roomMapYPos + (GetEntityRoomYPositionInteger(player) >> 8) + 2) * 4) + 2;
+        cx = (gameState->roomMapXPos + (sPlayerRoomX >> 8) + 4) * 4;
+        cy = ((gameState->roomMapYPos + (sPlayerRoomY >> 8) + 2) * 4) + 2;
         /* the game's frame has counted itself already (AgbMain) */
         phase = (u16)(gEwramData->frameCounter - 1) >> 2;
         radius = 0x10 - (phase & 0xF);
@@ -466,9 +479,10 @@ static void UpdateMap(void)
 {
     struct GameState *gameState = &gEwramData->gameState;
     const u8 *inventory = gEwramData->playerStatus.itemInventory;
-    int noCells = PlayerArea() == AREA_REALM || gameState->bossRushMode;
-    int redraw = !sMapDrawn, x0 = 64, y0 = 40, x1 = -1, y1 = -1, h, y;
+    int redraw = !sMapDrawn, noCells, x0 = 64, y0 = 40, x1 = -1, y1 = -1, h, y;
 
+    TakePlayerPlace(redraw);
+    noCells = PlayerArea() == AREA_REALM || gameState->bossRushMode;
     if (redraw || noCells != sMapNoCells || memcmp(sMapItems, inventory + ITEM_ID_CASTLE_MAP_1, 3)
         || memcmp(sMapFlags, gameState->gameFlags, sizeof(sMapFlags))) {
         x0 = 0, y0 = 0, x1 = 63, y1 = 39;
