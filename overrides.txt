@@ -1,0 +1,25 @@
+# Decompilation functions replaced by the platform layer.
+# One name per line. prepare.py removes each definition from the generated
+# copy; the port provides its own version in platform/common/.
+# If the decompilation renames a function, prepare.py reports it as missing.
+
+# Inline ARM assembly (GBA only)
+AGBAssert                   # src/agb_print.c: .hword 0xEFFF (debugger break)
+MusicPlayerJumpTableCopy    # src/m4a.c: swi 0x2A (BIOS SoundGetJumpList)
+
+# Copies Thumb code into IWRAM and calls the copy
+SetSramFastFunc             # src/agb_sram.c
+
+# The pause menu with the port's entries (platform/common/menu_port.c): an
+# OPTIONS page, extra buttons on the CONFIG page
+PauseMenu_Update            # src/menu/pause_menu.c
+PauseMenu_DrawPageList      # src/menu/pause_menu.c
+ButtonConfigMenu_Open       # src/menu/system_menus.c
+ButtonConfigMenu_Update     # src/menu/system_menus.c
+ButtonConfigMenu_Draw       # src/menu/system_menus.c
+ButtonConfigMenu_DrawSprites  # src/menu/system_menus.c
+ButtonConfigMenu_Redraw     # src/menu/system_menus.c
+
+# The title menu with the randomizer's entry (platform/common/rando_menu.c)
+TitleScreenMenu_Update      # src/mode/game_modes.c
+TitleScreenMenu_Draw        # src/mode/game_modes.c

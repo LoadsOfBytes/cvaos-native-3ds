@@ -1,0 +1,56 @@
+; Scene renderer vertex shader. The CPU computes clip-space positions and
+; texture coordinates (gpu_geometry.c); each vertex also says which texture unit its
+; quad shows (selectors 0 or 1). The shader gives that unit the texture
+; coordinates and the others a point outside their texture (its transparent
+; border), and the selectors as the primary colour (doubled: exactly 1.0
+; after clamping) for the texture combiner. The lighting (palette lookup)
+; needs a normal quaternion (identity) and a view vector. Unit 1's
+; coordinates get tc1off added (0 except for the change map against the last
+; scene shifted by the camera's step, gpu_bands.c DiffQueue).
+
+.out outpos position
+.out outtc0 texcoord0
+.out outtc1 texcoord1
+.out outtc2 texcoord2
+.out outclr color
+.out outnq normalquat
+.out outview view
+
+.alias inpos v0     ; x y z
+.alias intc v1      ; u v
+.alias insel v2     ; selectors: unit 0, 1, 2
+
+.fvec tc1off        ; added to unit 1's texture coordinates
+
+.constf consts(1.0, 0.0, 2.0, 0.0)
+.constf quat(0.0, 0.0, 0.0, 1.0)
+.constf outside(-4.0, -4.0, 0.0, 0.0)
+
+.proc main
+    ; position: w = 1
+    mov r0.xyz, inpos
+    mov r0.w, consts.x
+    mov outpos, r0
+
+    ; texture coordinates: uv * s + outside * (1 - s), exact for s = 0, 1
+    ; (an instruction reads at most one input register)
+    mov r3, insel
+    add r4, consts.xxxx, -r3
+    mul r1, intc, r3.xxxx
+    mul r2, outside, r4.xxxx
+    add outtc0, r1, r2
+    mul r1, intc, r3.yyyy
+    mul r2, outside, r4.yyyy
+    add r1, r1, r2
+    add outtc1, tc1off, r1
+    mul r1, intc, r3.zzzz
+    mul r2, outside, r4.zzzz
+    add outtc2, r1, r2
+
+    ; selectors as the primary colour
+    mul outclr, consts.zzzz, r3
+
+    mov outnq, quat
+    mov outview, quat
+    end
+.end

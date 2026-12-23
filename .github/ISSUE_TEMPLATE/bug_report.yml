@@ -1,0 +1,57 @@
+name: Problem report
+description: A crash, a freeze, a wrong picture or sound, or slow moments
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thank you! The log files help a lot: please attach them if you can.
+        Quit the game first (hold **START + SELECT** for 1 second, or close it from the HOME menu): the log is written then.
+        After a freeze or a crash, copy the files **before you start the game again**.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: What you did, what you saw and what you expected. A photo or a video helps.
+    validations:
+      required: true
+  - type: textarea
+    id: repeat
+    attributes:
+      label: Can you make it happen again?
+      description: |
+        If so, how? Best with OPTIONS -> OVERLAY STATS turned on: the log is then written all the time.
+  - type: textarea
+    id: files
+    attributes:
+      label: Log files (optional, but they help a lot)
+      description: |
+        Drag these files from `3ds/cvaos` on the SD card into this field:
+        `log.txt`, `log-prev.txt`, and `hang.txt` if it is there.
+        They hold the console model, the settings and what the game was doing, nothing about you.
+        Please never attach the ROM.
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      description: On the title screen, at the bottom right.
+      placeholder: v0.1.0
+    validations:
+      required: true
+  - type: dropdown
+    id: console
+    attributes:
+      label: Console
+      options:
+        - New 3DS / New 3DS XL
+        - New 2DS XL
+        - Old 3DS / Old 3DS XL
+        - Old 2DS
+        - Emulator
+    validations:
+      required: true
+  - type: input
+    id: seed
+    attributes:
+      label: Randomizer seed
+      description: Only for a randomizer game.

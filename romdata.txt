@@ -1,0 +1,15 @@
+# Data of the game used from the ROM, at its GBA address, although the
+# decompilation has it as C: source files (all their data) and single tables.
+# prepare.py leaves them out of the generated copy and the linker takes the
+# addresses from gba_symbols.txt.
+#
+# The game reads these tables past their ends when the player is where it
+# never expected them: out of a room through a wall, or with 0 HP. What it
+# finds there depends on the order of the data in the ROM, and the glitch
+# warps of speedruns rely on it.
+
+src/data/room_tables.c      # the rooms of each area (SLEEP out of the map)
+src/data/rooms_*.c          # the rooms and their exits
+src/data/castle_map.c       # the map: area and room of each cell
+sAreaSongs                  # src/engine/music.c
+sJuliusAreaSongs            # src/engine/music.c

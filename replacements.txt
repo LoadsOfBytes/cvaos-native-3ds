@@ -1,0 +1,115 @@
+# Targeted source replacements applied to the generated copy by prepare.py.
+# Format: s|regex|replacement|   (Python regex, multiline; any delimiter)
+# Each rule must apply at least once, otherwise prepare.py fails.
+
+# The game copies ARM routines into IWRAM and calls the copies. Here the
+# copied bytes are not runnable; point the callbacks at the C functions.
+s|(gSpriteDrawFunc\s*=\s*)\([^;]*\)\s*gSpriteDrawArmCode\s*;|\1Sprite_DrawPartsArm;|
+s|(gSpriteDrawAffineFunc\s*=\s*)\([^;]*\)\s*gSpriteDrawAffineArmCode\s*;|\1Sprite_DrawPartsAffineArm;|
+s|(build\s*=\s*\(void\s*\*\)\s*)gObjBuildOamArm\s*;|\1Obj_BuildOamArm;|
+
+# GBA quirks: writes through NULL land in the BIOS region and are ignored on
+# the GBA, but fault here. Skip them.
+# Link cable: every frame, even when the link was never initialised.
+s|(\n(\s*)checksum = 0;\n)(\s*sMultiSioSyncState\.sendBuildBuffer->frameCounter)|\1\2if (sMultiSioSyncState.sendBuildBuffer == NULL) return; /* port: NULL write */\n\3|
+# The Headhunter asks for its largest box count before it has an animation
+# (EnemyHeadhunterCreate): on the GBA the NULL script reads the BIOS area,
+# 0xE3A02004 as the steps and 0x2004 as their count, and the steps' bytes
+# are the unused range's open bus - 0, so the answer is 0. Emulating the
+# 8196 reads one fault each (fault.c) would stall on entering the room.
+s|(\n(\s*))(frames = \(struct SpriteFrame \*\)entity->animScript->data\.steps;)|\1if (entity->animScript == NULL) return 0; /* port: NULL script, the GBA's answer */\1\3|
+
+# Unsequenced arguments: the first argument assigns `camera`, the second
+# reads it. agbcc evaluates the arguments left to right; other compilers may
+# go right to left and read an uninitialised pointer. Read the camera
+# directly in the second argument.
+# Evil Butcher cleaver: ground probe Y.
+s|(\(s16\)entity->posY\.part16\.integer \+ \(s16\))camera->yPos\.part16\.integer\)\)|\1gEwramData->bgInfo[1].yPos.part16.integer))|
+# Death: MoveToward2 target Y.
+s|(\(entity->ext\.death\.targetY - \(s16\))camera->yPos\.part16\.integer\) << 16\) > 0x3FFF\)|\1gEwramData->bgInfo[1].yPos.part16.integer) << 16) > 0x3FFF)|
+
+# Frame boundary. The game waits for V-blank (VBlankIntrWait), then copies
+# the frame it built into VRAM, OAM, the palettes and the registers; the
+# GBA shows that frame next. The platform renders, presents and waits for
+# the V-blank here, after those copies, so the frame reaches the screen at
+# the next V-blank (GBA latency). VBlankIntrWait only runs the interrupt
+# handler (Platform_VBlank).
+s|(\n(\s*)ScreenShake_RemoveBgOffsets\(\);\n)|\1\2{ extern void Platform_FrameEnd(void); Platform_FrameEnd(); } /* port: frame boundary */\n|
+# The room transition also waits for one V-blank in the middle of its logic,
+# with no copies after it: that frame shows what is on the screen, so it is
+# a whole frame boundary before the interrupt handler.
+s|(\n(\s*))VBlankIntrWait\(\);(\n\s*Room_Load\()|\1{ extern void Platform_FrameEnd(void); Platform_FrameEnd(); } /* port: a whole frame */\1VBlankIntrWait();\3|
+
+# A room left where it has no exit (a glitch): the search runs past the end
+# of the room's exits into the data behind them (romdata.txt), as on the GBA,
+# and may find an exit there. Where the GBA freezes on what it finds: back to
+# where the room was entered (Port_NoExit, game_state.c).
+s@(\n(\s*)while \()part->cellX != cellX \|\| part->cellY != cellY\)(\n\s*\{\n\s*part\+\+;\n\s*\}\n)@\1(part->cellX != cellX || part->cellY != cellY) && (u32)part < 0x08800000 - sizeof(*part))\3\2{ extern s32 Port_NoExit(struct GameState *, struct RoomTransitionPart *); if (Port_NoExit(gameState, part)) return; } /* port */\n@
+
+# VRAM the game writes itself. The scene capture compares only VRAM known
+# to be written (scene_capture.c, FindChanges): the platform copies mark
+# theirs, map memory is compared always, and these functions, which draw
+# text into tiles 0x0000-0xBFFF, report the pages.
+s@\n((?:void|s32) (?:Text12_(?:Blit|Clear)\w*Columns?|Text8_(?:Blit|Clear)\w*Columns?|Text8_PutChar|Hud_ClearLargeWindowTiles|BestiaryMenu_DrawList)\([^)]*\)\n\{\n)@\nextern int Scene_VramDirect(unsigned); /* port: VRAM written below */\n\1    int pcVramDirect __attribute__((unused)) = Scene_VramDirect(0xFFFu);\n@
+
+# Dual-screen panel: the bestiary page shows the enemy hit last
+# (panel.c). Hit_ResolveDamage resolves every hit on an enemy; the hook
+# only records the enemy id.
+s|(\n(\s*))Hud_RequestEnemyName\(entity\);(\n\s*return damage;)|\1{ extern void Platform_EnemyHit(int); Platform_EnemyHit(entity->enemyId); } /* port: panel */\1Hud_RequestEnemyName(entity);\3|
+
+# Buttons the GBA does not have (options.c): actions bound to them carry
+# key bits 10-13 in playerStatus; the save gets GBA buttons only, so that it
+# stays valid on the GBA and in other ports.
+s|(\n(\s*))(error_addr = WriteAndVerifySramFast\(&gEwramData->playerStatus, sramSaveSlot, 0x190\);)|\1{ extern void Options_SaveBindingsBegin(void), Options_SaveBindingsEnd(void); Options_SaveBindingsBegin(); \3 Options_SaveBindingsEnd(); } /* port: extra buttons */|
+
+# The randomizer (platform/common/rando_game.c): a room item's record gets the
+# content of the location the seed put there (its pickup flag, the
+# location's identity, stays). Only the normal item case: the first
+# "Soma only" check of case ROOM_ENTITY_KIND_ITEM is followed by the
+# collected-flag test; the hook goes right inside it.
+s|(case ROOM_ENTITY_KIND_ITEM:[\s\S]*?\{\n)(\s*)(if \(child->enemyId < ROOM_ITEM_SOUL_BASE\))|\1\2{ extern void Rando_MapItem(struct EwramData_EntityData *); Rando_MapItem((struct EwramData_EntityData *)child); } /* port: randomizer */\n\2\3|
+# The randomizer's record per SRAM slot area (rando_game.c): written with the
+# slot, read when a slot is loaded (also an empty one: a new game), cleared
+# with it - in the functions and their inline copies, so that Copy and
+# Delete Data move it along.
+s|(error_addr = WriteAndVerifySramFast\(&gEwramData->gameState\.mapCells, sramSaveSlot \+ 0x190 \+ 0x20, 0x2CC\);)|\1 if (error_addr == 0) { extern u32 Rando_SaveSlot(s32); error_addr = Rando_SaveSlot(saveSlot); } /* port: randomizer */|
+s|(s32 SaveData_LoadSlotFromSram\(s32 saveSlot\)\n\{\n)|\1    { extern void Rando_LoadSlot(s32); Rando_LoadSlot(saveSlot); } /* port: randomizer */\n|
+s|(error_addr = WriteAndVerifySramFast\(zeroBuf, sramSaveSlot, 0x47C\);)|\1 { extern void Rando_ClearSlot(s32); Rando_ClearSlot(saveSlot); } /* port: randomizer */|
+# Graham's check of the soul trio (the good ending): the seed's trio.
+s|SoulsDiffer\(0x2C, 2, 7\)|SoulsDiffer(({ extern u8 Rando_TrioId(int, u8); Rando_TrioId(0, 0x2C); }), ({ extern u8 Rando_TrioId(int, u8); Rando_TrioId(1, 2); }), ({ extern u8 Rando_TrioId(int, u8); Rando_TrioId(2, 7); })) /* port: randomizer */|
+# The texts: the three books name the seed's trio.
+s|return sTextEntries\[index \+ offset\];|{ extern u32 Rando_Text(s32, u32); return Rando_Text(index, sTextEntries[index + offset]); } /* port: randomizer */|
+# The randomizer's title entry (rando_menu.c): a new menu starts on its
+# first row; a new game in its menu mode takes the RANDOMIZER page's seed.
+s|(menu->posY\.part16\.integer = 0x50;\n)|\1    { extern void Rando_TitleMenuCreated(void); Rando_TitleMenuCreated(); } /* port: randomizer */\n|
+s|(\(\(struct EwramPlayerName \*\)gEwramData\)->name\[k\] = header->name\[k\];\n(\s*)\})|\1\n\2{ extern void Rando_NameEntered(const u8 *); Rando_NameEntered(((struct EwramPlayerName *)gEwramData)->name); } /* port: randomizer */|
+# The randomizer's RANDO tag on Select Data (rando_menu.c), each frame the
+# slot list is drawn.
+s|(void MainMenu_DrawSlotList\(struct EwramData_EntityData \*entity\)\n\{\n(?:.*\n)*?    menuData = &gEwramData->saveHeaders\[0\];\n)|\1    { extern void Rando_SlotTag(struct EwramData_EntityData *); Rando_SlotTag(entity); } /* port: randomizer */\n|
+# The RANDOMIZER page (rando_menu.c) in place of the main menu's choice in
+# the menu mode: set up with the choice screen, its keys before the
+# choice's, its sprites in place of the choice's; SaveMenu_AttachLanguageSprite
+# (static inline) made callable for them.
+s|(    Text12_Print\(Text_GetLocalizedEntry\(choice \+ 0x354\), 0\);\n)|\1    { extern void Rando_PageSetup(void); Rando_PageSetup(); } /* port: randomizer */\n|
+s|(s32 MainMenu_HandleChoiceInput\(struct EwramData_EntityData \*entity\)\n\{\n(?:.*\n)*?    result = 0;\n)|\1    { extern int Rando_PageInput(struct EwramData_EntityData *, s32 *); s32 pcResult; if (Rando_PageInput(entity, &pcResult)) return pcResult; } /* port: randomizer */\n|
+s|(    switch \(entity->state - 1\)\n    \{\n        case 0:\n)|\1            { extern int Rando_PageDraw(struct EwramData_EntityData *); if (Rando_PageDraw(entity)) break; } /* port: randomizer */\n|
+s|(\nvoid MainMenu_DrawSelectionMarkers\(struct EwramData_EntityData \*entity, s16 x, s16 y\)\n)|\nvoid Rando_MenuSprite(struct EwramData_EntityData *entity, s32 sprite) { SaveMenu_AttachLanguageSprite(entity, sprite); } /* port: randomizer */\n\1|
+# Select Data in the menu mode (rando_menu.c): A on a file holding a game
+# asks whether the new game overwrites it.
+s|(s32 MainMenu_UpdateGameStart\(struct EwramData_EntityData \*entity\)\n\{\n(?:.*\n)*?    repeatedInput = gEwramData->inputData\.repeatedInput;\n)|\1    { extern int Rando_GameStart(struct EwramData_EntityData *, s32 *); s32 pcResult; if (Rando_GameStart(entity, &pcResult)) return pcResult; } /* port: randomizer */\n|
+# The enemy drops of a randomizer game (rando.c, Rando_Enemy): the two
+# readers take the enemy's record from the randomizer (sEnemyData itself is
+# read-only).
+s|(\n\s*)info = &sEnemyData\[id\];|\1info = ({ extern const struct EntityTemplate *Rando_Enemy(s32); Rando_Enemy(id); }); /* port: randomizer */|
+s|(void BestiaryMenu_PrintDrops\(struct EwramData_EntityData \*menu\)\n\{\n[^}]*?const struct EntityTemplate \*template = )&sEnemyData\[index\];|\1({ extern const struct EntityTemplate *Rando_Enemy(s32); Rando_Enemy(index); }); /* port: randomizer */|
+# The enemy souls of a randomizer game (Rando_Enemy too): the bosses' soul
+# (SoulPickup_SpawnFromEnemyDefinition) and the bestiary's soul (its
+# entries, the soul count and name).
+s|(const struct EntityTemplate \*enemyDef = )&sEnemyData\[enemyId\];|\1({ extern const struct EntityTemplate *Rando_Enemy(s32); Rando_Enemy(enemyId); }); /* port: randomizer */|
+s#(\bentry = )&sEnemyData\[(id|page->ext\.menuList\.cursor|page->ext\.menuListU\.cursor)\];#\1({ extern const struct EntityTemplate *Rando_Enemy(s32); Rando_Enemy(\2); }); /* port: randomizer */#
+
+# START during a cutscene's text ends the scene: the game's own skip, which it
+# has only in a file that was cleared (systemFlags bit 1) and not in the
+# endings. Here it is there from the start; the bit itself stays as it is, it
+# opens other things too (Julius Mode, the title menu's third entry).
+s@(\(gEwramData->inputData\.newInput & 8\)) && \(ewram->gameState\.systemFlags & 2\)(\n\s*&& !\(gEwramData->gameState\.stateFlags & STATE_ENDING_SEQUENCE\)\)\n\s*\{\n\s*ewram->gameState\.textWindowState = 5;)@\1 /* port: from the start */\2@
