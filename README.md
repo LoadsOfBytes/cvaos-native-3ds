@@ -60,7 +60,7 @@ replace `cvaos.3dsx`; your save stays.
 
 ## Status
 
-Version 0.1.0 ([changes](CHANGELOG.md))
+Version 0.1.1 ([changes](CHANGELOG.md))
 
 | Part | State |
 | --- | --- |
@@ -103,7 +103,9 @@ The buttons work as on the GBA, the Circle Pad as the D-pad.
 
 ## Settings
 
-Both pages are in the pause menu.
+Both pages are in the pause menu. At first the game is on the top screen, as large
+as fits (`FIT`), with the `SCALE2X` filter on a New 3DS (`SHARP` on an Old 3DS) and
+the buttons of the GBA game.
 
 | `OPTIONS` (new) | `CONFIG` (extended) |
 | --- | --- |

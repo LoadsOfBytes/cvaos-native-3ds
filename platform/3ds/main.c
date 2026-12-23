@@ -16,6 +16,7 @@
 #include <string.h>
 #include "platform.h"
 #include "screens.h"
+#include "options.h"
 #include "dev.h"
 #include "host.h"
 #include "version.h"
@@ -236,8 +237,15 @@ int main(void)
         Rom_Warn();
         Sound_Warn();
     }
-    Screens_Init();
+    /* the defaults here, which options.txt goes over: the game on the top
+     * screen, as large as fits on both, with SCALE2X on a New 3DS */
     gScreenLayout.dual = 1;
+    gScreenLayout.gameOnTop = 1;
+    gOptions.scale[0] = Options_ScaleCount(0) - 1;
+    gOptions.scale[1] = Options_ScaleCount(1) - 1;
+    if (Platform_FilterAvailable(FILTER_SCALE2X))
+        gOptions.filter = FILTER_SCALE2X;
+    Screens_Init();
     Platform_FrameSetup(frames ? strtoul(frames, NULL, 0) : 0, Platform_VideoInit());
     Watch_Start();
     Platform_Log("starting AgbMain");

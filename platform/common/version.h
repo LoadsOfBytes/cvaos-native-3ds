@@ -4,7 +4,7 @@
 #ifndef CVAOS_VERSION_H
 #define CVAOS_VERSION_H
 
-#define CVAOS_VERSION "0.1.0"
+#define CVAOS_VERSION "0.1.1"
 
 /* as shown: a development build is marked */
 #ifdef CVAOS_DEV
