@@ -54,7 +54,8 @@ void Rando_WriteSpoiler(void)
         return;
     snprintf(path, sizeof(path), "%.*sspoiler-%s.txt", slash ? (int)(slash - opt + 1) : 0, opt, gRando.word);
     sSpoilerLen = 0;
-    Out("Castlevania: Aria of Sorrow randomizer - spoiler log\nSeed: %s\n\n", gRando.word);
+    Out("Castlevania: Aria of Sorrow randomizer - spoiler log\nSeed: %s (rules %d)\n\n", gRando.word,
+        gRando.version);
     Out("The soul trio for the good ending (equipped when Graham falls):\n");
     for (k = 0; k < 3; k++) {
         u16 tok = gRando.trio[k];

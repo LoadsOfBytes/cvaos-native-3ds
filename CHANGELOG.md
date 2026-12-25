@@ -4,6 +4,15 @@ Versions follow [semantic versioning](https://semver.org): before 1.0.0 the
 second number grows with new features, the third with fixes. Saves stay
 compatible with the GBA game in every version.
 
+## 0.1.4 (2026-12-25)
+
+- Randomizer: about a third of the seeds could probably not be finished. The
+  logic took every warp room as open once you had reached one; the game opens
+  only those you have visited. The rules are new, so the same seed word now puts
+  the items elsewhere.
+- Randomizer games already started keep their items, and all their warp rooms
+  are open, so that they can be finished too.
+
 ## 0.1.3 (2026-12-25)
 
 - Julius Mode shows only the map on the second screen and Boss Rush only the

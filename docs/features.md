@@ -76,8 +76,13 @@ makes a new one, `START` or `Begin` goes on to Select Data.
 - **Enemy drops and enemy souls** can be shuffled or left as they are. A common
   drop stays common and a rare one rare. Souls you need to get on are given by
   bosses or by enemies that drop them often.
-- **Every seed can be finished** according to the logic, which was made by
-  playing the rooms with the game's own code, without difficult tricks.
+- **Every seed can be finished** according to the logic: a way counts when the
+  game's own code played it and the rules of another randomizer,
+  [AoSRando](https://github.com/EliteSoba/AoSRando), have it too. No difficult
+  tricks are needed.
+- **A seed word belongs to the version of the rules:** seeds from v0.1.3 and older
+  put the items elsewhere. Games started with them keep their items and have all
+  warp rooms open.
 - `spoiler-<SEED>.txt` in `sdmc:/3ds/cvaos/` says where everything is.
 
 Save slots with a randomizer game carry the `RANDO` tag.

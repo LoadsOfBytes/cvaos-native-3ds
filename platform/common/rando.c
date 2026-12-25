@@ -14,6 +14,11 @@
 
 struct RandoSeed gRando;
 
+static const struct RandoRules *Rules(void)
+{
+    return gRando.version == 1 ? &gRandoRules1 : &gRandoRules;
+}
+
 /* ---- the random numbers: xorshift64* seeded by FNV-1a (64 bits) of the
  * word: the 1.45e12 words of up to 8 characters keep apart (a 32-bit state
  * would give at most 4.3e9 castles) ---- */
@@ -84,7 +89,7 @@ static int MasksOk(const struct RandoList *l, u16 bits)
 {
     unsigned i;
     for (i = 0; i < l->count; i++) {
-        u16 m = gRandoMasks[l->offset + i];
+        u16 m = Rules()->masks[l->offset + i];
         if ((m & bits) == m)
             return 1;
     }
@@ -194,7 +199,7 @@ static int Play(const s16 *place, const u16 *start, int numStart, const u16 *tri
         Add(&souls, start[i]);
     bits = Loadout(&souls);
     for (;;) {
-        const struct RandoPhase *ph = &gRandoPhases[phase];
+        const struct RandoPhase *ph = &Rules()->phases[phase];
         u8 reach[RANDO_LOCS];
         int numRooms = 0, changed = 0;
         u16 nb;
@@ -208,22 +213,22 @@ static int Play(const s16 *place, const u16 *start, int numStart, const u16 *tri
                 int has = 0;
                 unsigned j;
                 for (j = 0; j < m->red.count && !has; j++)
-                    has = Has(&souls, RANDO_TOKEN(1, gRandoBytes[m->red.offset + j]));
+                    has = Has(&souls, RANDO_TOKEN(1, Rules()->bytes[m->red.offset + j]));
                 for (i = 0; i < RANDO_LOCS && !has; i++) {
                     u8 w;
                     if (!got[i] || place[i] < 0 || (w = gRandoLocs[place[i]].weapon) == RANDO_NO_WEAPON)
                         continue;
                     for (j = 0; j < m->weapons.count; j++)
-                        if (gRandoBytes[m->weapons.offset + j] == w)
+                        if (Rules()->bytes[m->weapons.offset + j] == w)
                             has = 1;
                 }
                 if (!has)
                     continue;
             }
             for (i = 0; i < m->items.count; i++)
-                reach[gRandoBytes[m->items.offset + i]] = 1;
+                reach[Rules()->bytes[m->items.offset + i]] = 1;
             for (i = 0; i < m->rooms.count && numRooms < 16; i++)
-                rooms[numRooms++] = gRandoRooms[m->rooms.offset + i];
+                rooms[numRooms++] = Rules()->rooms[m->rooms.offset + i];
         }
         for (i = 0; i < RANDO_LOCS; i++) {
             u16 tok;
@@ -327,15 +332,16 @@ static int Attempt(s16 *place)
  * the attempt's final check makes sure it is got before Graham */
 static void PickTrio(u16 *trio)
 {
+    const struct RandoPhase *early = &Rules()->phases[0];
     int type;
     for (type = 1; type <= 3; type++) {
         struct SoulSet seen;
         u16 cand[64];
         int n = 0, i;
         memset(&seen, 0, sizeof(seen));
-        for (i = 0; i < gRandoPhases[0].numSouls; i++) {
-            u16 tok = Rando_MapSoul(gRandoPhases[0].souls[i].token);
-            int e = TokenEnemy(gRandoPhases[0].souls[i].token);
+        for (i = 0; i < early->numSouls; i++) {
+            u16 tok = Rando_MapSoul(early->souls[i].token);
+            int e = TokenEnemy(early->souls[i].token);
             /* (shuffled souls: none from a stingy enemy) */
             if (gRando.souls && e >= 0 && !Generous(e))
                 continue;
@@ -360,13 +366,14 @@ int Rando_MenuOptions(void)
     return RANDO_OPT_ON | (gOptions.randoDrops ? RANDO_OPT_DROPS : 0) | (gOptions.randoSouls ? RANDO_OPT_SOULS : 0);
 }
 
-int Rando_Generate(const char *word, int options)
+int Rando_Generate(const char *word, int options, int version)
 {
     s16 place[RANDO_LOCS];
     unsigned long long soulRng;
     int attempt, i;
     memset(&gRando, 0, sizeof(gRando));
     snprintf(gRando.word, sizeof(gRando.word), "%s", word);
+    gRando.version = (u8)version;
     gRando.drops = (options & RANDO_OPT_DROPS) != 0;
     gRando.souls = (options & RANDO_OPT_SOULS) != 0;
     for (i = 0; i < 256; i++)
@@ -489,6 +496,8 @@ void Rando_TestMain(void)
 {
     const char *e = Dev_Env("CVAOS_RANDO_TEST");
     const char *o = Dev_Env("CVAOS_RANDO_OPTS");   /* RANDO_OPT_* (default: none shuffled but the items) */
+    const char *v = Dev_Env("CVAOS_RANDO_VERSION");
+    int version = v ? atoi(v) : RANDO_VERSION;
     int first = 0, count = 1, n, i, opts = o ? (int)strtol(o, NULL, 0) | RANDO_OPT_ON : RANDO_OPT_ON;
     if (!e)
         return;
@@ -496,7 +505,7 @@ void Rando_TestMain(void)
     for (n = first; n < first + count; n++) {
         char word[16];
         snprintf(word, sizeof(word), "%d", n);
-        if (!Rando_Generate(word, opts)) {
+        if (!Rando_Generate(word, opts, version)) {
             printf("seed %s none\n", word);
             continue;
         }

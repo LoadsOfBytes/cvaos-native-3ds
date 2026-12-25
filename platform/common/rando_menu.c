@@ -771,7 +771,7 @@ void Rando_NameEntered(const u8 *name)
     if (!sSeed[0])
         RandomSeed();
     t0 = Platform_Ticks();
-    if (!Rando_Generate(sSeed, Rando_MenuOptions()))
+    if (!Rando_Generate(sSeed, Rando_MenuOptions(), RANDO_VERSION))
         fprintf(stderr, "rando: no placement for seed %s\n", sSeed);
     t1 = Platform_Ticks();
     if (gRando.on && Dev_Env("CVAOS_RANDO_LOG"))

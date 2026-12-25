@@ -77,6 +77,8 @@ s|(s32 SaveData_LoadSlotFromSram\(s32 saveSlot\)\n\{\n)|\1    { extern void Rand
 s|(error_addr = WriteAndVerifySramFast\(zeroBuf, sramSaveSlot, 0x47C\);)|\1 { extern void Rando_ClearSlot(s32); Rando_ClearSlot(saveSlot); } /* port: randomizer */|
 # Graham's check of the soul trio (the good ending): the seed's trio.
 s|SoulsDiffer\(0x2C, 2, 7\)|SoulsDiffer(({ extern u8 Rando_TrioId(int, u8); Rando_TrioId(0, 0x2C); }), ({ extern u8 Rando_TrioId(int, u8); Rando_TrioId(1, 2); }), ({ extern u8 Rando_TrioId(int, u8); Rando_TrioId(2, 7); })) /* port: randomizer */|
+# The warp rooms of a game made with the first rules (rando.h, RANDO_VERSION).
+s#(\n(\s*))(if \(!\(gEwramData->gameState\.activatedWarpFlags\[0\] & 1\)\))#\1{ extern u32 Rando_Warps(void); gEwramData->gameState.activatedWarpFlags[0] |= Rando_Warps(); } /* port: randomizer */\n\2\3#
 # The texts: the three books name the seed's trio.
 s|return sTextEntries\[index \+ offset\];|{ extern u32 Rando_Text(s32, u32); return Rando_Text(index, sTextEntries[index + offset]); } /* port: randomizer */|
 # The randomizer's title entry (rando_menu.c): a new menu starts on its

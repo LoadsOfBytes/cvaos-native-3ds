@@ -19,7 +19,6 @@
 
 #define RANDO_SRAM_OFFSET 0x8000
 #define RANDO_MAGIC 0x4F444E52   /* "RNDO" */
-#define RANDO_VERSION 1   /* 1: xorshift64* from FNV-1a 64 */
 /* options (RANDO_OPT_*, rando.h): bit 1 always (the first records had
  * options = 1), bit 2 the enemy drops, bit 4 the enemy souls shuffled
  * (a record without them keeps the vanilla ones) */
@@ -45,6 +44,11 @@ static u32 RecordSum(const struct RandoRecord *r)
     for (i = 0; i < offsetof(struct RandoRecord, sum); i++)
         h = (h ^ p[i]) * 16777619u;
     return h;
+}
+
+static int RecordValid(const struct RandoRecord *r)
+{
+    return r->magic == RANDO_MAGIC && r->version >= 1 && r->version <= RANDO_VERSION && r->sum == RecordSum(r);
 }
 
 static void *RecordAddress(s32 slot)
@@ -80,7 +84,7 @@ u32 Rando_SaveSlot(s32 slot)
     memset(&r, 0, sizeof(r));
     if (gRando.on) {
         r.magic = RANDO_MAGIC;
-        r.version = RANDO_VERSION;
+        r.version = gRando.version;
         r.options = (u8)(RANDO_OPT_ON | (gRando.drops ? RANDO_OPT_DROPS : 0) | (gRando.souls ? RANDO_OPT_SOULS : 0));
         memcpy(r.word, gRando.word, sizeof(r.word));
         memcpy(r.trio, gRando.trio, sizeof(r.trio));
@@ -99,8 +103,8 @@ static void LogLoad(s32 slot, const char *how)
         fprintf(stderr, "rando: slot %d: off (%s)\n", (int)slot, how);
         return;
     }
-    fprintf(stderr, "rando: slot %d: seed %s (%s), trio %d %d %d, drops %s, souls %s\n", (int)slot, gRando.word, how,
-            gRando.trio[0], gRando.trio[1], gRando.trio[2], gRando.drops ? "shuffled" : "vanilla",
+    fprintf(stderr, "rando: slot %d: seed %s (%s), rules %d, trio %d %d %d, drops %s, souls %s\n", (int)slot, gRando.word, how,
+            gRando.version, gRando.trio[0], gRando.trio[1], gRando.trio[2], gRando.drops ? "shuffled" : "vanilla",
             gRando.souls ? "shuffled" : "vanilla");
     for (k = 0; k < 3; k++) {
         const u8 *t = (const u8 *)(uintptr_t)Text_GetLocalizedEntry(0x176 + k);
@@ -116,11 +120,11 @@ void Rando_LoadSlot(s32 slot)
     struct RandoRecord r;
     PendingInit();
     gReadSramFast(RecordAddress(slot), &r, sizeof(r));
-    if (r.magic == RANDO_MAGIC && r.version == RANDO_VERSION && r.sum == RecordSum(&r)) {
+    if (RecordValid(&r)) {
         char word[9];
         memcpy(word, r.word, 8);
         word[8] = 0;
-        if (!Rando_Generate(word, r.options))
+        if (!Rando_Generate(word, r.options, r.version))
             fprintf(stderr, "rando: slot %d: no placement for seed %s\n", (int)slot, word);
         else if (memcmp(r.trio, gRando.trio, sizeof(r.trio)))
             fprintf(stderr, "rando: slot %d: the trio differs from the saved one\n", (int)slot);
@@ -128,7 +132,7 @@ void Rando_LoadSlot(s32 slot)
         return;
     }
     gRando.on = 0;
-    if (sPending[0] && !Rando_Generate(sPending, Rando_MenuOptions()))
+    if (sPending[0] && !Rando_Generate(sPending, Rando_MenuOptions(), RANDO_VERSION))
         fprintf(stderr, "rando: no placement for seed %s\n", sPending);
     Rando_WriteSpoiler();   /* (nothing when off) */
     LogLoad(slot, sPending[0] ? "the pending seed" : "no record");
@@ -145,11 +149,18 @@ int Rando_SlotSeed(s32 slot, char *word)
 {
     struct RandoRecord r;
     gReadSramFast(RecordAddress(slot), &r, sizeof(r));
-    if (r.magic != RANDO_MAGIC || r.version != RANDO_VERSION || r.sum != RecordSum(&r))
+    if (!RecordValid(&r))
         return 0;
     memcpy(word, r.word, 8);
     word[8] = 0;
     return 1;
+}
+
+/* the warp room's map opens (WarpMenu_Update): the bits of the warp
+ * rooms open without a visit */
+u32 Rando_Warps(void)
+{
+    return gRando.on && gRando.version == 1 ? 0xFF : 0;
 }
 
 /* ---- the trio and the texts ---- */

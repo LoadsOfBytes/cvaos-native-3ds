@@ -60,7 +60,7 @@ replace `cvaos.3dsx`; your save stays.
 
 ## Status
 
-Version 0.1.3 ([changes](CHANGELOG.md))
+Version 0.1.4 ([changes](CHANGELOG.md))
 
 | Part | State |
 | --- | --- |
@@ -168,7 +168,10 @@ of this repository; a normal build contains none of them.
 The port is under the MIT License (`LICENSE`); `decomp/` is a separate project
 with its own license. MMPX follows the MIT-licensed reference code by Morgan
 McGuire and Mara Gagiu (*"MMPX Style-Preserving Pixel Art Magnification"*, JCGT
-2021), xBR is an algorithm by Hyllian, Scale2x by Andrea Mazzoleni.
+2021), xBR is an algorithm by Hyllian, Scale2x by Andrea Mazzoleni. The
+randomizer's logic uses the room rules of
+[AoSRando](https://github.com/EliteSoba/AoSRando) by Elite Soba (MIT License, its
+text is in `platform/common/rando_tables.c`).
 
 *Castlevania* and *Aria of Sorrow* are trademarks of Konami. This project is not
 affiliated with or endorsed by Konami.
