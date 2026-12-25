@@ -64,7 +64,7 @@ Version 0.1.2 ([changes](CHANGELOG.md))
 
 | Part | State |
 | --- | --- |
-| Main game on a New 3DS | **Beta**: not yet played from start to finish on a console; keep a copy of your save |
+| Main game on a New 3DS | **Beta**: played from start to finish once; keep a copy of your save |
 | Randomizer | **Alpha**: only a few seeds have been played |
 | Stereoscopic 3D | **Experimental**: in some rooms the depth order is wrong |
 | Old 3DS / 2DS | **Untested on hardware**: runs in an emulator; a frame may drop now and then when you change rooms or close the pause menu |
