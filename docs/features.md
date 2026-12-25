@@ -12,6 +12,9 @@ them.
 - **Warp room map**: opens on the panel, the game stays visible.
 - **Title logo** outside the game.
 
+Julius Mode has only the map (no bestiary in it), Boss Rush only the bestiary (no
+map), Julius' Boss Rush neither: the logo.
+
 ## Picture size and filters
 
 `OPTIONS` sets the size for each screen: `1:1` to `140%` or `FIT` (150 %) on the

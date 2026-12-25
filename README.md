@@ -60,7 +60,7 @@ replace `cvaos.3dsx`; your save stays.
 
 ## Status
 
-Version 0.1.2 ([changes](CHANGELOG.md))
+Version 0.1.3 ([changes](CHANGELOG.md))
 
 | Part | State |
 | --- | --- |

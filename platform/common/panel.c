@@ -2,9 +2,10 @@
  * Dawn of Sorrow: during play the panel shows the castle map, live, or
  * the bestiary page of the enemy hit last; SELECT switches between them
  * (the game does not get SELECT during play, so its own map screen stays
- * closed). Outside the game the panel shows the title logo. The warp
- * room's map, where the player picks the destination, is the game's own
- * picture shown on the panel (Panel_ShowsGame).
+ * closed). Julius has no bestiary and Boss Rush no map: only the other one
+ * is shown there, the logo in Julius' Boss Rush. Outside the game the panel
+ * shows the title logo. The warp room's map, where the player picks the
+ * destination, is the game's own picture shown on the panel (Panel_ShowsGame).
  *
  * The map is the game's map screen (MapScreen_DrawMap and
  * MapScreen_UpdatePlayerMarker in menu/map_screen.c) drawn again into
@@ -101,6 +102,19 @@ static int InPlay(void)
            && gEwramData->gameState.subMode == SUBMODE_PLAY;
 }
 
+/* Julius Mode has no pause menu, so no bestiary either, and the game records
+ * no defeated enemies in it: every page would be the empty one. */
+static int HasBestiary(void)
+{
+    return gEwramData->playerStatus.currentCharacter == 0;
+}
+
+/* Boss Rush is played outside the castle: its map has no cells. */
+static int HasMap(void)
+{
+    return !gEwramData->gameState.bossRushMode;
+}
+
 /* From the frame in which the warp room opens its map (blacked out at
  * once, WarpMenu_Open) to the frame after it has faded out (the room's
  * graphics back; the frame that leaves the sub-mode shows the room again
@@ -151,7 +165,7 @@ unsigned Panel_FilterKeys(unsigned keys)
         return keys;
     if ((keys & SOFT_RESET_KEYS) == SOFT_RESET_KEYS)
         return keys;            /* the game's reset (SoftReset, bios.c) */
-    if (pressed & KEY_SELECT) {
+    if ((pressed & KEY_SELECT) && HasBestiary() && HasMap()) {
         sMode = sMode == PANEL_MAP ? PANEL_BESTIARY : PANEL_MAP;
         Platform_Log("panel: %s", sMode == PANEL_MAP ? "map" : "bestiary");
     }
@@ -672,7 +686,7 @@ void Panel_Idle(int timed, uint64_t deadline)
 {
     struct Page want;
 
-    if (!gScreenLayout.dual || !InPlay())
+    if (!gScreenLayout.dual || !InPlay() || !HasBestiary())
         return;
     want = WantedPage();
     if (BestiaryPage_Busy() ? !SamePage(&want, &sMaking) : !SamePage(&want, &sShown)) {
@@ -711,5 +725,9 @@ int Panel_Update(void)
         return sLogoValid ? PANEL_LOGO : -1;
     }
     UpdateMap();
-    return sMode == PANEL_MAP ? PANEL_MAP : PANEL_BESTIARY;
+    if (HasBestiary() && HasMap())
+        return sMode;
+    if (HasBestiary())
+        return PANEL_BESTIARY;
+    return HasMap() ? PANEL_MAP : sLogoValid ? PANEL_LOGO : -1;
 }

@@ -4,6 +4,11 @@ Versions follow [semantic versioning](https://semver.org): before 1.0.0 the
 second number grows with new features, the third with fixes. Saves stay
 compatible with the GBA game in every version.
 
+## 0.1.3 (2026-12-25)
+
+- Julius Mode shows only the map on the second screen and Boss Rush only the
+  bestiary: the other page was always empty there.
+
 ## 0.1.2 (2026-12-23)
 
 - The map on the second screen keeps your place while the pause menu or the shop
