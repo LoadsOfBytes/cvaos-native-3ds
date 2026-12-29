@@ -761,13 +761,16 @@ int Rando_GameStart(struct EwramData_EntityData *entity, s32 *result)
 /* ---- the new game's seed ---- */
 
 /* the name entry is done (MainMenu_UpdateNameEntry, replacements.txt): in
- * the menu mode the new game gets the page's seed and settings */
+ * the menu mode the new game gets the page's seed and settings. The name codes
+ * (JULIUS, NOUSE, NOSOUL) are ordinary names there (replacements.txt): Julius
+ * finds no items, and without souls some seeds cannot be finished. */
 void Rando_NameEntered(const u8 *name)
 {
     uint64_t t0, t1, perMs = Platform_TicksPerMs();
     (void)name;
     if (!sMenuMode)
         return;
+    gEwramData->playerStatus.currentCharacter = 0;   /* (the skipped code did it) */
     if (!sSeed[0])
         RandomSeed();
     t0 = Platform_Ticks();

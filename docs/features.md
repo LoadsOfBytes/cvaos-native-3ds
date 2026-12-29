@@ -83,6 +83,8 @@ makes a new one, `START` or `Begin` goes on to Select Data.
 - **A seed word belongs to the version of the rules:** seeds from v0.1.3 and older
   put the items elsewhere. Games started with them keep their items and have all
   warp rooms open.
+- **The names `JULIUS`, `NOUSE` and `NOSOUL`** have no special effect in a
+  randomizer game.
 - `spoiler-<SEED>.txt` in `sdmc:/3ds/cvaos/` says where everything is.
 
 Save slots with a randomizer game carry the `RANDO` tag.

@@ -85,6 +85,9 @@ s|return sTextEntries\[index \+ offset\];|{ extern u32 Rando_Text(s32, u32); ret
 # first row; a new game in its menu mode takes the RANDOMIZER page's seed.
 s|(menu->posY\.part16\.integer = 0x50;\n)|\1    { extern void Rando_TitleMenuCreated(void); Rando_TitleMenuCreated(); } /* port: randomizer */\n|
 s|(\(\(struct EwramPlayerName \*\)gEwramData\)->name\[k\] = header->name\[k\];\n(\s*)\})|\1\n\2{ extern void Rando_NameEntered(const u8 *); Rando_NameEntered(((struct EwramPlayerName *)gEwramData)->name); } /* port: randomizer */|
+# The name codes (JULIUS, NOUSE, NOSOUL after the game was finished) are
+# ordinary names in a randomizer game.
+s#if \((gEwramData->gameState\.systemFlags & 1)\)(\n\s*\{\n\s*if \(entity->subState == 0\)\n)#if ((\1) && !({ extern int Rando_MenuMode(void); Rando_MenuMode(); })) /* port: randomizer */\2#
 # The randomizer's RANDO tag on Select Data (rando_menu.c), each frame the
 # slot list is drawn.
 s|(void MainMenu_DrawSlotList\(struct EwramData_EntityData \*entity\)\n\{\n(?:.*\n)*?    menuData = &gEwramData->saveHeaders\[0\];\n)|\1    { extern void Rando_SlotTag(struct EwramData_EntityData *); Rando_SlotTag(entity); } /* port: randomizer */\n|
